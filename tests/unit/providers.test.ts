@@ -6,6 +6,10 @@ import type { FrankfurterClient } from "../../src/providers/frankfurter/client.j
 import { FrankfurterProvider } from "../../src/providers/frankfurter/provider.js";
 import type { IndodaxClient } from "../../src/providers/indodax/client.js";
 import { IndodaxProvider } from "../../src/providers/indodax/provider.js";
+import {
+  YahooFinanceIdxProvider,
+  type YahooClientAdapter,
+} from "../../src/providers/yahoo/provider.js";
 import { MarketService } from "../../src/services/market.service.js";
 import { ProviderError } from "../../src/utils/errors.js";
 
@@ -177,5 +181,19 @@ describe("Providers parsing, caching, and partial outage isolation", () => {
     expect(overview.globalError).toBeDefined();
     expect(overview.indodaxTickers.length).toBe(1);
     expect(overview.usdIdrRate?.rate).toBe("18249");
+  });
+
+  it("bounds hung Yahoo requests with a timeout instead of hanging the API route", async () => {
+    const cache = new MemoryCacheService();
+    const hangingClient = {
+      quote: vi.fn().mockReturnValue(new Promise(() => {})),
+      chart: vi.fn(),
+      search: vi.fn(),
+    } as unknown as YahooClientAdapter;
+    const provider = new YahooFinanceIdxProvider(cache, hangingClient, 50);
+
+    await expect(
+      provider.getQuote({ symbol: "BBCA", exchange: "IDX" }),
+    ).rejects.toThrow(/timed out/);
   });
 });

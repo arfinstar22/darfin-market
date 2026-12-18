@@ -326,6 +326,15 @@ export function createWebAppServer(options: WebAppServerOptions): Server {
 
         let closed = false;
 
+        const safeWrite = (chunk: string) => {
+          if (closed) return;
+          try {
+            res.write(chunk);
+          } catch {
+            closed = true;
+          }
+        };
+
         const pushSnapshot = async () => {
           if (closed) return;
           try {
@@ -358,7 +367,7 @@ export function createWebAppServer(options: WebAppServerOptions): Server {
             }
 
             if (!closed) {
-              res.write(
+              safeWrite(
                 `event: tick\ndata: ${JSON.stringify({ ticks, ts: new Date().toISOString() })}\n\n`,
               );
             }
@@ -371,14 +380,16 @@ export function createWebAppServer(options: WebAppServerOptions): Server {
         const intervalMs = type === "crypto" ? 20_000 : 15_000;
         const tickTimer = setInterval(() => void pushSnapshot(), intervalMs);
         const heartbeatTimer = setInterval(() => {
-          if (!closed) res.write(`: heartbeat ${Date.now()}\n\n`);
+          safeWrite(`: heartbeat ${Date.now()}\n\n`);
         }, 25_000);
 
-        req.on("close", () => {
+        const cleanup = () => {
           closed = true;
           clearInterval(tickTimer);
           clearInterval(heartbeatTimer);
-        });
+        };
+        req.on("close", cleanup);
+        res.on("error", cleanup);
         return;
       }
 

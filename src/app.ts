@@ -14,7 +14,26 @@ async function main() {
   }
 
   const container = createAppContainer();
-  await runSqlMigrations(container.pool);
+
+  // Bind the HTTP port first: Render's wake/health check must see a live port
+  // quickly even while the database or Telegram is slow to become reachable.
+  const webAppServer = await startWebAppServer({
+    services: container.services,
+    botToken: env.TELEGRAM_BOT_TOKEN,
+    host: env.WEBAPP_HOST,
+    port: getEffectiveWebAppPort(),
+  });
+
+  // ponytail: a database outage degrades personal watchlist/alerts, it must not
+  // kill the public market UI. Upgrade by adding a reconnect-and-retry loop.
+  try {
+    await runSqlMigrations(container.pool);
+  } catch (err) {
+    logger.error(
+      { err: err instanceof Error ? err.message : String(err) },
+      "Database migration failed; Mini App continues in degraded mode",
+    );
+  }
 
   // Verify Frankfurter IDR catalog availability on startup (non-fatal)
   container.services.fxService
@@ -26,18 +45,17 @@ async function main() {
       logger.warn({ err: String(err) }, "Initial Frankfurter catalog check failed");
     });
 
-  // Start Telegram Mini App HTTP + SSE server (binds Render's PORT when present)
-  const webAppServer = await startWebAppServer({
-    services: container.services,
-    botToken: env.TELEGRAM_BOT_TOKEN,
-    host: env.WEBAPP_HOST,
-    port: getEffectiveWebAppPort(),
-  });
-
   // Optional single-service mode (ideal for Render.com Web Service)
   let embeddedWorkers: RunningWorkers | null = null;
   if (env.RUN_EMBEDDED_WORKER) {
-    embeddedWorkers = await startBackgroundWorkers(container, env.TELEGRAM_BOT_TOKEN);
+    try {
+      embeddedWorkers = await startBackgroundWorkers(container, env.TELEGRAM_BOT_TOKEN);
+    } catch (err) {
+      logger.error(
+        { err: err instanceof Error ? err.message : String(err) },
+        "Background workers failed to start; continuing without them",
+      );
+    }
   }
 
   const bot = createTelegramBot(env.TELEGRAM_BOT_TOKEN, container.services);
@@ -84,11 +102,21 @@ async function main() {
   process.once("SIGTERM", () => void shutdown("SIGTERM"));
 
   logger.info("Starting DARFIN MARKET Telegram bot (long polling)");
-  await bot.start({
-    onStart: (botInfo) => {
-      logger.info({ username: botInfo.username }, "DARFIN MARKET bot is online");
-    },
-  });
+  // Keep the Mini App server alive if Telegram polling fails (bad token,
+  // webhook conflict, temporary Telegram outage): Render would otherwise
+  // report a wake error and the whole page becomes unreachable.
+  await bot
+    .start({
+      onStart: (botInfo) => {
+        logger.info({ username: botInfo.username }, "DARFIN MARKET bot is online");
+      },
+    })
+    .catch((err) => {
+      logger.error(
+        { err: err instanceof Error ? err.message : String(err) },
+        "Telegram bot polling failed; Mini App server keeps running",
+      );
+    });
 }
 
 main().catch((err) => {

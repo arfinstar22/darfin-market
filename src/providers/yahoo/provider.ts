@@ -115,7 +115,23 @@ export class YahooFinanceIdxProvider implements StockMarketProvider {
   constructor(
     private readonly cache: CacheService,
     private readonly client: YahooClientAdapter = createDefaultYahooAdapter(),
+    private readonly timeoutMs: number = env.PROVIDER_HTTP_TIMEOUT_MS,
   ) {}
+
+  /**
+   * Yahoo's client has no built-in request timeout. Without this bound a
+   * stalled connection hangs the whole API route until the proxy gives up.
+   */
+  private withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new ProviderError(this.name, `${label} timed out after ${this.timeoutMs}ms`, 408, true)),
+        this.timeoutMs,
+      );
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  }
 
   isConfigured(): boolean {
     return true;
@@ -221,7 +237,7 @@ export class YahooFinanceIdxProvider implements StockMarketProvider {
     const started = Date.now();
     try {
       const yahooSymbols = missing.map(toYahooIdxSymbol);
-      const rawQuotes = await this.client.quote(yahooSymbols);
+      const rawQuotes = await this.withTimeout(this.client.quote(yahooSymbols), "Yahoo quote");
       circuitBreaker.recordSuccess(this.name, Date.now() - started);
 
       const fetchedAt = nowIsoUtc();
@@ -269,7 +285,7 @@ export class YahooFinanceIdxProvider implements StockMarketProvider {
 
     const started = Date.now();
     try {
-      const raw = await this.client.search(clean);
+      const raw = await this.withTimeout(this.client.search(clean), "Yahoo search");
       circuitBreaker.recordSuccess(this.name, Date.now() - started);
 
       const mapped: AssetSearchResult[] = raw
@@ -312,7 +328,7 @@ export class YahooFinanceIdxProvider implements StockMarketProvider {
 
     const started = Date.now();
     try {
-      const rows = await this.client.chart(yahooSym, range);
+      const rows = await this.withTimeout(this.client.chart(yahooSym, range), "Yahoo chart");
       circuitBreaker.recordSuccess(this.name, Date.now() - started);
 
       const candles: Candle[] = rows

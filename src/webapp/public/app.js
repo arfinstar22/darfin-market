@@ -164,14 +164,49 @@ async function apiFetch(path, options = {}) {
     ...(initData ? { "X-Telegram-Init-Data": initData } : {}),
     ...(options.headers ?? {}),
   };
-  const res = await fetch(path, { ...options, headers });
-  const data = await res.json().catch(() => ({ ok: false, error: "Respon server tidak valid." }));
-  if (!res.ok || data.ok === false) {
-    const err = new Error(data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
+  const method = (options.method ?? "GET").toUpperCase();
+  // GET hanya: satu percobaan ulang untuk instance Render yang baru bangun dari tidur.
+  const maxAttempts = method === "GET" ? 2 : 1;
+
+  for (let attempt = 1; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(path, { ...options, headers });
+    } catch {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      throw new Error("Tidak dapat terhubung ke server DARFIN MARKET. Periksa koneksi lalu coba lagi.");
+    }
+
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!data || typeof data !== "object") {
+      if ((res.status >= 500 || res.status === 429) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+      throw new Error(
+        res.status >= 500
+          ? `Server DARFIN MARKET sedang tidak tersedia (HTTP ${res.status}). Instance Render mungkin sedang bangun dari tidur, coba lagi sekitar 30 detik.`
+          : `Respon server tidak valid (HTTP ${res.status}).`,
+      );
+    }
+
+    if (!res.ok || data.ok === false) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
   }
-  return data;
 }
 
 // =========================================================================
