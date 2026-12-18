@@ -6,6 +6,7 @@ import {
   type CuratedStock,
 } from "../config/constants.js";
 import type { AlphaVantageProvider } from "../providers/alphavantage/provider.js";
+import type { ApiCoIdIdxProvider } from "../providers/apicoid/provider.js";
 import type { FinnhubProvider } from "../providers/finnhub/provider.js";
 import type { GoApiIdxProvider } from "../providers/goapi/provider.js";
 import type { TwelveDataProvider } from "../providers/twelvedata/provider.js";
@@ -70,6 +71,7 @@ export class StockService {
     private readonly alphavantage: AlphaVantageProvider,
     private readonly goapi?: GoApiIdxProvider,
     private readonly yahoo?: YahooFinanceIdxProvider,
+    private readonly apicoid?: ApiCoIdIdxProvider,
   ) {}
 
   getPopularIdxStocks(): readonly CuratedStock[] {
@@ -84,6 +86,7 @@ export class StockService {
     return (
       Boolean(this.yahoo?.isConfigured()) ||
       Boolean(this.goapi?.isConfigured()) ||
+      Boolean(this.apicoid?.isConfigured()) ||
       this.finnhub.isConfigured() ||
       this.twelvedata.isConfigured() ||
       this.alphavantage.isConfigured()
@@ -94,6 +97,7 @@ export class StockService {
     return (
       Boolean(this.goapi?.isConfigured()) ||
       Boolean(this.yahoo?.isConfigured()) ||
+      Boolean(this.apicoid?.isConfigured()) ||
       this.twelvedata.isConfigured() ||
       this.alphavantage.isConfigured()
     );
@@ -129,6 +133,19 @@ export class StockService {
         return results;
       } catch (error) {
         logger.warn({ err: String(error) }, "Yahoo Finance batch IDX fetch failed");
+      }
+    }
+
+    if (this.apicoid?.isConfigured()) {
+      try {
+        const batchMap = await this.apicoid.getBatchQuotes(cleanSymbols);
+        for (const sym of cleanSymbols) {
+          const ticker = batchMap.get(sym) ?? null;
+          results.set(sym, { query: sym, market: "IDX", ticker });
+        }
+        return results;
+      } catch (error) {
+        logger.warn({ err: String(error) }, "Api.co.id batch IDX fetch failed");
       }
     }
 
@@ -186,6 +203,19 @@ export class StockService {
       } catch (error) {
         logger.warn({ symbol: parsed.symbol, err: String(error) }, "Yahoo IDX quote failed");
         errors.push("Yahoo Finance");
+      }
+    }
+
+    // 3. Api.co.id free tier (IDX instrument snapshot, EOD)
+    if (this.apicoid?.isConfigured()) {
+      try {
+        const ticker = await this.apicoid.getQuote({ symbol: parsed.symbol, exchange: "IDX" });
+        if (ticker) {
+          return { query: parsed.symbol, market: "IDX", ticker };
+        }
+      } catch (error) {
+        logger.warn({ symbol: parsed.symbol, err: String(error) }, "Api.co.id IDX quote failed");
+        errors.push("Api.co.id");
       }
     }
 
@@ -336,6 +366,9 @@ export class StockService {
     }
     if (this.yahoo?.isConfigured()) {
       remoteCalls.push(this.yahoo.searchStocks(query, limit));
+    }
+    if (this.apicoid?.isConfigured()) {
+      remoteCalls.push(this.apicoid.searchStocks(query, limit));
     }
     if (this.twelvedata.isConfigured()) {
       remoteCalls.push(this.twelvedata.searchStocks(query, limit));

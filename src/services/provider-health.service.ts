@@ -1,6 +1,7 @@
 import type { CacheService } from "../cache/redis.js";
 import { env } from "../config/env.js";
 import type { AlphaVantageProvider } from "../providers/alphavantage/provider.js";
+import type { ApiCoIdIdxProvider } from "../providers/apicoid/provider.js";
 import type { CoinPaprikaProvider } from "../providers/coinpaprika/provider.js";
 import type { FinnhubProvider } from "../providers/finnhub/provider.js";
 import type { FrankfurterProvider } from "../providers/frankfurter/provider.js";
@@ -30,6 +31,7 @@ export class ProviderHealthService {
       frankfurter: FrankfurterProvider;
       goapi: GoApiIdxProvider;
       yahoo: YahooFinanceIdxProvider;
+      apicoid: ApiCoIdIdxProvider;
       finnhub: FinnhubProvider;
       twelvedata: TwelveDataProvider;
       alphavantage: AlphaVantageProvider;
@@ -62,6 +64,7 @@ export class ProviderHealthService {
         this.providers.frankfurter.getProviderStatus(),
         this.providers.goapi.getProviderStatus(),
         this.providers.yahoo.getProviderStatus(),
+        this.providers.apicoid.getProviderStatus(),
         this.providers.finnhub.getProviderStatus(),
         this.providers.twelvedata.getProviderStatus(),
         this.providers.alphavantage.getProviderStatus(),

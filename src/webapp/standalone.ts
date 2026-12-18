@@ -1,6 +1,7 @@
 import { MemoryCacheService } from "../cache/redis.js";
 import { env, getEffectiveWebAppPort } from "../config/env.js";
 import { AlphaVantageProvider } from "../providers/alphavantage/provider.js";
+import { ApiCoIdIdxProvider } from "../providers/apicoid/provider.js";
 import { CoinPaprikaProvider } from "../providers/coinpaprika/provider.js";
 import { FinnhubProvider } from "../providers/finnhub/provider.js";
 import { FrankfurterProvider } from "../providers/frankfurter/provider.js";
@@ -34,12 +35,13 @@ async function main() {
   const frankfurter = new FrankfurterProvider(cache);
   const goapi = new GoApiIdxProvider(cache);
   const yahoo = new YahooFinanceIdxProvider(cache);
+  const apicoid = new ApiCoIdIdxProvider(cache);
   const finnhub = new FinnhubProvider(cache);
   const twelvedata = new TwelveDataProvider(cache);
   const alphavantage = new AlphaVantageProvider(cache);
 
   const marketService = new MarketService(indodax, coinpaprika, frankfurter);
-  const stockService = new StockService(finnhub, twelvedata, alphavantage, goapi, yahoo);
+  const stockService = new StockService(finnhub, twelvedata, alphavantage, goapi, yahoo, apicoid);
   const fxService = new FxService(frankfurter);
   const searchService = new SearchService(coinpaprika, stockService);
 
@@ -47,13 +49,14 @@ async function main() {
     getSeries: async () => [],
   } as unknown as SnapshotRepository;
 
-  const chartService = new ChartService(emptySnapshots, indodax, coinpaprika, twelvedata, goapi, yahoo);
+  const chartService = new ChartService(emptySnapshots, indodax, coinpaprika, twelvedata, goapi, yahoo, apicoid);
   const healthService = new ProviderHealthService(async () => false, cache, {
     indodax,
     coinpaprika,
     frankfurter,
     goapi,
     yahoo,
+    apicoid,
     finnhub,
     twelvedata,
     alphavantage,

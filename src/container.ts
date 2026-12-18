@@ -16,6 +16,7 @@ import { SnapshotRepository } from "./db/repositories/snapshot.repo.js";
 import { UserRepository } from "./db/repositories/user.repo.js";
 import { WatchlistRepository } from "./db/repositories/watchlist.repo.js";
 import { AlphaVantageProvider } from "./providers/alphavantage/provider.js";
+import { ApiCoIdIdxProvider } from "./providers/apicoid/provider.js";
 import { CoinPaprikaProvider } from "./providers/coinpaprika/provider.js";
 import { FinnhubProvider } from "./providers/finnhub/provider.js";
 import { FrankfurterProvider } from "./providers/frankfurter/provider.js";
@@ -52,6 +53,7 @@ export interface AppContainer {
     frankfurter: FrankfurterProvider;
     goapi: GoApiIdxProvider;
     yahoo: YahooFinanceIdxProvider;
+    apicoid: ApiCoIdIdxProvider;
     finnhub: FinnhubProvider;
     twelvedata: TwelveDataProvider;
     alphavantage: AlphaVantageProvider;
@@ -86,12 +88,13 @@ export function createAppContainer(): AppContainer {
   const frankfurter = new FrankfurterProvider(cache);
   const goapi = new GoApiIdxProvider(cache);
   const yahoo = new YahooFinanceIdxProvider(cache);
+  const apicoid = new ApiCoIdIdxProvider(cache);
   const finnhub = new FinnhubProvider(cache);
   const twelvedata = new TwelveDataProvider(cache);
   const alphavantage = new AlphaVantageProvider(cache);
 
   const marketService = new MarketService(indodax, coinpaprika, frankfurter);
-  const stockService = new StockService(finnhub, twelvedata, alphavantage, goapi, yahoo);
+  const stockService = new StockService(finnhub, twelvedata, alphavantage, goapi, yahoo, apicoid);
   const fxService = new FxService(frankfurter);
   const searchService = new SearchService(coinpaprika, stockService);
   const watchlistService = new WatchlistService(
@@ -102,13 +105,14 @@ export function createAppContainer(): AppContainer {
     stockService,
   );
   const alertService = new AlertService(alerts, marketService, stockService);
-  const chartService = new ChartService(snapshots, indodax, coinpaprika, twelvedata, goapi, yahoo);
+  const chartService = new ChartService(snapshots, indodax, coinpaprika, twelvedata, goapi, yahoo, apicoid);
   const healthService = new ProviderHealthService(() => checkDbHealth(pool), cache, {
     indodax,
     coinpaprika,
     frankfurter,
     goapi,
     yahoo,
+    apicoid,
     finnhub,
     twelvedata,
     alphavantage,
@@ -120,7 +124,7 @@ export function createAppContainer(): AppContainer {
     redis,
     cache,
     repos: { users, watchlist, alerts, snapshots, providerHealth },
-    providers: { indodax, coinpaprika, frankfurter, goapi, yahoo, finnhub, twelvedata, alphavantage },
+    providers: { indodax, coinpaprika, frankfurter, goapi, yahoo, apicoid, finnhub, twelvedata, alphavantage },
     services: {
       cache,
       userRepo: users,

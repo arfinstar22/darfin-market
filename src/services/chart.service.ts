@@ -1,4 +1,5 @@
 import type { SnapshotRepository } from "../db/repositories/snapshot.repo.js";
+import type { ApiCoIdIdxProvider } from "../providers/apicoid/provider.js";
 import type { CoinPaprikaProvider } from "../providers/coinpaprika/provider.js";
 import type { GoApiIdxProvider } from "../providers/goapi/provider.js";
 import type { IndodaxProvider } from "../providers/indodax/provider.js";
@@ -31,6 +32,7 @@ export class ChartService {
     private readonly twelvedata: TwelveDataProvider,
     private readonly goapi?: GoApiIdxProvider,
     private readonly yahoo?: YahooFinanceIdxProvider,
+    private readonly apicoid?: ApiCoIdIdxProvider,
   ) {}
 
   async getChartSeries(symbolInput: string, range: ChartRange): Promise<ChartSeries> {
@@ -80,6 +82,26 @@ export class ChartService {
           range,
           points: candles.map((c) => ({ timestamp: c.timestamp, price: c.close })),
           sourceNote: "Sumber: Yahoo Finance (IDX) — delay ~15 menit",
+          startedAt: candles[0]!.timestamp,
+          endedAt: candles[candles.length - 1]!.timestamp,
+        };
+      }
+    }
+
+    if (parsedStock.market === "IDX" && this.apicoid?.isConfigured()) {
+      const candles = await this.apicoid.getHistoricalCandles(
+        { symbol: parsedStock.symbol, exchange: "IDX" },
+        range,
+      );
+      if (candles.length >= 2) {
+        return {
+          provider: "apicoid",
+          assetId: `${parsedStock.symbol}:IDX`,
+          symbol: parsedStock.symbol,
+          quoteCurrency: "IDR",
+          range,
+          points: candles.map((c) => ({ timestamp: c.timestamp, price: c.close })),
+          sourceNote: "Sumber: Api.co.id (IDX) — EOD harian",
           startedAt: candles[0]!.timestamp,
           endedAt: candles[candles.length - 1]!.timestamp,
         };

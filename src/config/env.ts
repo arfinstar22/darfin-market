@@ -58,6 +58,9 @@ const envSchema = z.object({
   GOAPI_BASE_URL: z.string().url().default("https://api.goapi.io"),
   GOAPI_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 
+  API_CO_ID_BASE_URL: z.string().url().default("https://use.api.co.id"),
+  API_CO_ID_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
   INDODAX_TICKER_TTL: z.coerce.number().int().min(5).max(3600).default(20),
   INDODAX_PAIRS_TTL: z.coerce.number().int().min(60).max(86400).default(21600),
   COINPAPRIKA_TICKER_TTL: z.coerce.number().int().min(60).max(7200).default(600),

@@ -6,7 +6,8 @@ export type ProviderName =
   | "twelvedata"
   | "alphavantage"
   | "goapi"
-  | "yahoo";
+  | "yahoo"
+  | "apicoid";
 
 export type ProviderHealthState = "healthy" | "degraded" | "down" | "unconfigured";
 

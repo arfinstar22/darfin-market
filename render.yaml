@@ -26,6 +26,8 @@ services:
         sync: false
       - key: FINNHUB_API_KEY
         sync: false
+      - key: API_CO_ID_KEY
+        sync: false
       - key: TWELVE_DATA_API_KEY
         sync: false
       - key: ALPHA_VANTAGE_API_KEY
