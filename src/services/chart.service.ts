@@ -68,26 +68,6 @@ export class ChartService {
       }
     }
 
-    if (parsedStock.market === "IDX" && this.yahoo?.isConfigured()) {
-      const candles = await this.yahoo.getHistoricalCandles(
-        { symbol: parsedStock.symbol, exchange: "IDX" },
-        range,
-      );
-      if (candles.length >= 2) {
-        return {
-          provider: "yahoo",
-          assetId: `${parsedStock.symbol}:IDX`,
-          symbol: parsedStock.symbol,
-          quoteCurrency: "IDR",
-          range,
-          points: candles.map((c) => ({ timestamp: c.timestamp, price: c.close })),
-          sourceNote: "Sumber: Yahoo Finance (IDX) — delay ~15 menit",
-          startedAt: candles[0]!.timestamp,
-          endedAt: candles[candles.length - 1]!.timestamp,
-        };
-      }
-    }
-
     if (parsedStock.market === "IDX" && this.apicoid?.isConfigured()) {
       const candles = await this.apicoid.getHistoricalCandles(
         { symbol: parsedStock.symbol, exchange: "IDX" },
@@ -102,6 +82,26 @@ export class ChartService {
           range,
           points: candles.map((c) => ({ timestamp: c.timestamp, price: c.close })),
           sourceNote: "Sumber: Api.co.id (IDX) — EOD harian",
+          startedAt: candles[0]!.timestamp,
+          endedAt: candles[candles.length - 1]!.timestamp,
+        };
+      }
+    }
+
+    if (parsedStock.market === "IDX" && this.yahoo?.isConfigured()) {
+      const candles = await this.yahoo.getHistoricalCandles(
+        { symbol: parsedStock.symbol, exchange: "IDX" },
+        range,
+      );
+      if (candles.length >= 2) {
+        return {
+          provider: "yahoo",
+          assetId: `${parsedStock.symbol}:IDX`,
+          symbol: parsedStock.symbol,
+          quoteCurrency: "IDR",
+          range,
+          points: candles.map((c) => ({ timestamp: c.timestamp, price: c.close })),
+          sourceNote: "Sumber: Yahoo Finance (IDX) — delay ~15 menit",
           startedAt: candles[0]!.timestamp,
           endedAt: candles[candles.length - 1]!.timestamp,
         };

@@ -104,7 +104,7 @@ export class StockService {
   }
 
   /**
-   * Batch lookup for IDX stocks — single batch call via GoAPI (if key set) or Yahoo Finance (.JK).
+   * Batch lookup for IDX stocks — one batch call via GoAPI, Api.co.id, or Yahoo Finance (.JK).
    */
   async lookupIdxBatch(symbols: string[]): Promise<Map<string, StockLookupResult>> {
     const results = new Map<string, StockLookupResult>();
@@ -123,19 +123,6 @@ export class StockService {
       }
     }
 
-    if (this.yahoo?.isConfigured()) {
-      try {
-        const batchMap = await this.yahoo.getBatchIdxQuotes(cleanSymbols);
-        for (const sym of cleanSymbols) {
-          const ticker = batchMap.get(sym) ?? null;
-          results.set(sym, { query: sym, market: "IDX", ticker });
-        }
-        return results;
-      } catch (error) {
-        logger.warn({ err: String(error) }, "Yahoo Finance batch IDX fetch failed");
-      }
-    }
-
     if (this.apicoid?.isConfigured()) {
       try {
         const batchMap = await this.apicoid.getBatchQuotes(cleanSymbols);
@@ -146,6 +133,19 @@ export class StockService {
         return results;
       } catch (error) {
         logger.warn({ err: String(error) }, "Api.co.id batch IDX fetch failed");
+      }
+    }
+
+    if (this.yahoo?.isConfigured()) {
+      try {
+        const batchMap = await this.yahoo.getBatchIdxQuotes(cleanSymbols);
+        for (const sym of cleanSymbols) {
+          const ticker = batchMap.get(sym) ?? null;
+          results.set(sym, { query: sym, market: "IDX", ticker });
+        }
+        return results;
+      } catch (error) {
+        logger.warn({ err: String(error) }, "Yahoo Finance batch IDX fetch failed");
       }
     }
 
@@ -174,7 +174,7 @@ export class StockService {
         market: "IDX",
         ticker: null,
         unconfiguredHint:
-          "Provider saham Indonesia (IDX) belum aktif. Tambahkan GOAPI_API_KEY (gratis di goapi.io) di Environment Render / .env untuk memantau BBCA, BBRI, TLKM, BMRI, dll.",
+          "Provider saham Indonesia (IDX) belum aktif. Tambahkan API_CO_ID_KEY (gratis 500 hit/bulan di api.co.id) atau GOAPI_API_KEY di Environment Render / .env untuk memantau BBCA, BBRI, TLKM, BMRI, dll.",
       };
     }
 
@@ -193,20 +193,7 @@ export class StockService {
       }
     }
 
-    // 2. Yahoo Finance (.JK) — free IDX quotes (~15m delay)
-    if (this.yahoo?.isConfigured()) {
-      try {
-        const ticker = await this.yahoo.getQuote({ symbol: parsed.symbol, exchange: "IDX" });
-        if (ticker) {
-          return { query: parsed.symbol, market: "IDX", ticker };
-        }
-      } catch (error) {
-        logger.warn({ symbol: parsed.symbol, err: String(error) }, "Yahoo IDX quote failed");
-        errors.push("Yahoo Finance");
-      }
-    }
-
-    // 3. Api.co.id free tier (IDX instrument snapshot, EOD)
+    // 2. Api.co.id free tier (IDX instrument snapshot, EOD)
     if (this.apicoid?.isConfigured()) {
       try {
         const ticker = await this.apicoid.getQuote({ symbol: parsed.symbol, exchange: "IDX" });
@@ -219,7 +206,20 @@ export class StockService {
       }
     }
 
-    // 2. Twelve Data fallback (IDX requires Pro plan on Twelve Data)
+    // 3. Yahoo Finance (.JK) — free IDX quotes (~15m delay)
+    if (this.yahoo?.isConfigured()) {
+      try {
+        const ticker = await this.yahoo.getQuote({ symbol: parsed.symbol, exchange: "IDX" });
+        if (ticker) {
+          return { query: parsed.symbol, market: "IDX", ticker };
+        }
+      } catch (error) {
+        logger.warn({ symbol: parsed.symbol, err: String(error) }, "Yahoo IDX quote failed");
+        errors.push("Yahoo Finance");
+      }
+    }
+
+    // 4. Twelve Data fallback (IDX requires Pro plan on Twelve Data)
     if (this.twelvedata.isConfigured()) {
       try {
         const ticker = await this.twelvedata.getQuote({
